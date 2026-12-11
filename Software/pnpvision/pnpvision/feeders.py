@@ -127,6 +127,7 @@ class Feeder:
         self.d, self.bus, self.ask = d, bus, ask
         self.d.setdefault("learned_xy", [0.0, 0.0])
         self.by_hand = False       # run-job --no-feeders: you put each part in the pocket
+        self.picked = 0            # pocket of the last pick try (set by after_pick)
 
     id = property(lambda s: s.d["id"])
     kind = property(lambda s: s.d.get("kind", "servo"))

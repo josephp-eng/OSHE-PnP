@@ -1143,9 +1143,13 @@ def _run_job(cfg, a, hmi):
         shots = [0]
 
         def up_inspect(body, flip_check=False):
-            img = up.frame()
+            img = up.frame_checked()
             shots[0] += 1
             name = os.path.join(img_dir, f"up{shots[0]:04d}.png")
+            if up.is_blank(img):
+                # camera dropped out: inspect() reports no_frame and run_job waits for you
+                log_db.log("inspect", ok=False, part_id=name, reason="up camera gives no picture")
+                return {"ok": False, "reason": "up camera gives no picture (NO SIGNAL)", "no_frame": True}
             cv2.imwrite(name, img)
             tol = float(rc.get("size_tol_mm", 0.3))   # per side
             return up.inspect(tuple(body) if body else None, tol, log_db, img=img, part_id=name,

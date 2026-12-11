@@ -56,6 +56,13 @@ ODD_FILL = 0.55          # a non-rectangular blob filling more than this is SOME
 
 EMPTY_MATCH_MM = 0.15    # a failed inspection this close (each side) to the bare tip's own blob is the bare tip
 EMPTY_MATCH_FILL = 0.08  # ... or, with no rectangle found, a fill this close to the bare tip's
+EMPTY_MATCH_DARK = 0.4   # ... and its middle about as dark (bare tip: dark bore ~1.0; a part stuck
+                         # on its END shows a bright metal face ~0.0 at the same size, 2026-12-11)
+
+
+def _dark_matches(ins, bare):
+    a, b = ins.get("centre_dark"), bare.get("centre_dark")
+    return a is None or b is None or abs(a - b) <= EMPTY_MATCH_DARK
 
 
 def looks_empty(ins, body, bare=None):
@@ -65,15 +72,25 @@ def looks_empty(ins, body, bare=None):
     empty dropped it over the up camera. Such blobs now go to the reject bin.
     bare: what the up camera saw for this tip and package with the nozzle known empty (run_job
     looks once per tip and package). Each tip's bare face reads differently, so a failed
-    inspection that matches it is the bare tip, whatever the part size."""
+    inspection that matches it is the bare tip, whatever the part size. Size alone is not enough:
+    an 0402 standing on its end is as big as the N045's face; the dark bore tells them apart."""
     if ins.get("ok"):
         return False
     if bare is not None and not bare.get("ok"):
-        if ins.get("size_mm") and bare.get("size_mm") and all(
-                abs(a - b) <= EMPTY_MATCH_MM for a, b in zip(ins["size_mm"], bare["size_mm"])):
-            return True
+        if bare.get("size_mm") and not ins.get("size_mm"):
+            # the bare tip always shows up (it did when the nozzle was known empty): seeing NOTHING
+            # (or no rectangle) is a bad frame or something in the way, not proof of an empty
+            # nozzle. Let go over the reject bin, not over the up camera (2026-12-11: a picked
+            # 0402 read 'no part found' and was dropped on the camera)
+            return False
+        if ins.get("size_mm") and bare.get("size_mm"):
+            # both measured a blob: the bare tip's own reading decides (the size rule below would
+            # call a part standing on its end 'empty' and drop it over the up camera)
+            return all(abs(a - b) <= EMPTY_MATCH_MM for a, b in zip(ins["size_mm"], bare["size_mm"])) \
+                and _dark_matches(ins, bare)
         if ("offset_mm" not in ins and "offset_mm" not in bare and ins.get("fill") is not None
-                and bare.get("fill") is not None and abs(ins["fill"] - bare["fill"]) <= EMPTY_MATCH_FILL):
+                and bare.get("fill") is not None and abs(ins["fill"] - bare["fill"]) <= EMPTY_MATCH_FILL
+                and _dark_matches(ins, bare)):
             return True
     if "offset_mm" not in ins:
         return not (ins.get("fill") is not None and ins["fill"] >= ODD_FILL)
@@ -211,11 +228,22 @@ def run_job(job, pose, ms, mr, up_inspect, rotator, feeders, tips, packages=None
             w()
 
     def look_up(tip, body, flip=False):
-        up = np.asarray(ms["up_cam_xy_mm"], float)
-        mr.move_abs(x=float(up[0]), y=float(up[1]))
-        mr.move_abs(z=tips[tip]["inspect_z"], feedrate=zf["inspect"])
-        settle()                                   # the frame must be taken over the camera
-        return up_inspect(body, flip_check=True) if flip else up_inspect(body)
+        while True:
+            up = np.asarray(ms["up_cam_xy_mm"], float)
+            mr.move_abs(x=float(up[0]), y=float(up[1]))
+            mr.move_abs(z=tips[tip]["inspect_z"], feedrate=zf["inspect"])
+            settle()                               # the frame must be taken over the camera
+            ins = up_inspect(body, flip_check=True) if flip else up_inspect(body)
+            if not ins.get("no_frame"):
+                return ins
+            # camera dropped out (2026-12-11: 'NO SIGNAL' read as an empty nozzle and the part was
+            # dropped on the camera). Keep the vacuum on and wait for the operator.
+            lift(mr, feedrate=zf["lift"])
+            a = user_ask("  UP CAMERA GIVES NO PICTURE (NO SIGNAL). Any part stays on the nozzle. Check "
+                         "the camera (Mainsail view / USB cable), then Enter to look again, or q to stop: ")
+            if str(a).strip().lower() == "q":
+                raise JobError("stopped: the up camera gave no picture. A part may still be on the "
+                               "nozzle with the vacuum on: hold a hand under it and run VALVE_OFF")
 
     def reject(rec, why):
         with timed(rec, "reject"):
@@ -301,21 +329,25 @@ def run_job(job, pose, ms, mr, up_inspect, rotator, feeders, tips, packages=None
                     fd.after_pick()
                 with timed(rec, "inspect"):
                     ins = look_up(tip, pkg["body_mm"], pkg.get("flip_check", False))
+                pk = f" (pocket {fd.picked + 1})" if fd.n_pockets > 1 else ""
                 if looks_empty(ins, pkg["body_mm"], bare):
-                    say(f"  pick {attempt}: nozzle empty ({ins.get('reason') or 'only the tip'})")
+                    say(f"  pick {attempt}{pk}: nozzle empty ({ins.get('reason') or 'only the tip'})")
                     with timed(rec, "pick"):
                         lift(mr, feedrate=zf["lift"])
                         mr.gcode("VALVE_OFF")
-                    log("pick", ok=False, ref=p["ref"], feeder=fd.id, attempt=attempt)
+                    log("pick", ok=False, ref=p["ref"], feeder=fd.id, attempt=attempt, pocket=fd.picked + 1)
                     ins = None
                     continue
                 if not ins["ok"]:
-                    say(f"  pick {attempt}: {ins['reason']} -> reject")
+                    say(f"  pick {attempt}{pk}: {ins['reason']} -> reject")
                     reject(rec, ins["reason"])
                     ins = None
                     continue
                 fd.learn(ins["offset_mm"])
-                log("pick", ok=True, ref=p["ref"], feeder=fd.id, attempt=attempt, offset_mm=ins["offset_mm"])
+                log("pick", ok=True, ref=p["ref"], feeder=fd.id, attempt=attempt, pocket=fd.picked + 1,
+                    offset_mm=ins["offset_mm"])
+                if pk:
+                    say(f"  pick {attempt}{pk}: ok")
                 rec["attempts"] = attempt
                 break
             if ins is None:
