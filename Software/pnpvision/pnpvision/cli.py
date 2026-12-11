@@ -1166,7 +1166,9 @@ def _run_job(cfg, a, hmi):
             old = np.asarray(ms["up_cam_xy_mm"], float)
             mr.move_abs(x=float(old[0]), y=float(old[1]))
             mr.move_abs(z=t["inspect_z"], feedrate=300)
-            grab = lambda: up_lens.undistort(up_cam.fresh(settle_s=cfg["moonraker"]["settle_s"]))
+            # lit, like the part inspections and check-machine: an unlit frame (up light still off
+            # after a power-on, 2026-12-11) found a dark blob 9.7 mm away and the job stopped
+            grab = up.frame
             res = center_on(grab, locate, lambda dx, dy: mr.move_rel(dx, dy, stay_low=True), up_motion,
                             (up_lens.newK[0, 2], up_lens.newK[1, 2]), max_step_mm=mr.MAX_LOW_XY_MM * 0.8)
             lift(mr, feedrate=600)
