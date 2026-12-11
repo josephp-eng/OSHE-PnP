@@ -59,7 +59,7 @@ for each back corner).
 
 !!! warning "Ongoing: still being added"
     - **Toolhead** (`CAD/V3-Active/Toolhead/`): the LumenPnP-based head as built
-    - **Modified 0816 feeder** (`CAD/V3-Active/Feeder/0816 Feeder/`): the servo feeder body
+    - **Modified 0816 feeder** (`CAD/V3-Active/Feeder/Modified 0816 Feeder/`): the servo feeder body
     - **Electrical mounting brackets** (`CAD/V3-Active/Electrical/Electrical Mounts/`)
     - **Complete assembly** (`PnP_Full_Assembly_V3.step`)
     - Per-part quantities, and native CAD files (Fusion 360 / SolidWorks / Onshape)

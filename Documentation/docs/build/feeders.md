@@ -2,7 +2,7 @@
 
 V3 uses the **0816 tape feeder** (original design by mgrl), via a low-profile worm-gear remix from
 MakerWorld that we modified further to fit standard fasteners. A hobby servo pushes a lever that advances the tape by one pocket (4 mm for 0603/0805
-paper tape). The modified feeder body (`Feeder/0816 Feeder`) is **Ongoing**. The reels sit in the
+paper tape). The modified feeder body (`Feeder/Modified 0816 Feeder`) is **Ongoing**. The reels sit in the
 [reel holder](reel-holder.md).
 
 1. Print one set of feeder parts per feeder.
