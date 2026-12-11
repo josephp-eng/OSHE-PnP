@@ -49,7 +49,7 @@ for each back corner).
 ### Feeders
 | Folder | Notes |
 |---|---|
-| `Feeder/Tape Alignment/LeftEndV2`, `RightEndV2`, `RibV4` | tape guide parts, one set per feeder |
+| `Feeder/Tape Alignment/LeftEndV2`, `RightEndV2`, `RibV4` | [reel holder](reel-holder.md): one left end, one right end, and one more rib than you have reels |
 | `Feeder/Manual Feeder/ManualFeederLeftV2`, `RightV2` | a hand-loaded track (no servo) |
 
 ### Electrical

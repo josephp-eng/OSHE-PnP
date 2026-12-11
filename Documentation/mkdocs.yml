@@ -105,6 +105,7 @@ nav:
       - 4. Electronics and Wiring: build/electronics.md
       - 5. Pneumatics: build/pneumatics.md
       - 6. Feeder Hardware: build/feeders.md
+      - 7. Reel Holder: build/reel-holder.md
   - Software Setup:
       - software/index.md
       - 1. Install from Scratch: software/install.md
